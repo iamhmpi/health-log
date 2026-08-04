@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Health Log</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#0E6E5C">
+<style>
+:root{
+  --paper:#FAFBF9; --card:#FFFFFF; --ink:#16211E; --muted:#5E6D68;
+  --line:#D8DFDB; --accent:#0E6E5C; --accent-soft:#E3F0EC; --danger:#B4462E;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  font-size:16px;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button{font:inherit;-webkit-tap-highlight-color:transparent}
+
+/* Header */
+header{position:sticky;top:0;z-index:20;background:var(--paper);
+  border-bottom:1px solid var(--line);padding:10px 16px calc(10px);
+  padding-top:calc(10px + env(safe-area-inset-top))}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.01em}
+.gear{background:none;border:none;color:var(--muted);font-size:20px;padding:6px;cursor:pointer}
+.daterow{display:flex;align-items:center;gap:10px;margin-top:8px}
+input[type=date]{flex:1;border:1px solid var(--line);border-radius:10px;background:var(--card);
+  padding:10px 12px;font-size:16px;color:var(--ink)}
+/* Row chip — shows exactly where in the spreadsheet this entry lands */
+.rowchip{font-variant-numeric:tabular-nums;font-size:12px;color:var(--accent);
+  background:var(--accent-soft);border-radius:999px;padding:6px 10px;white-space:nowrap;font-weight:600}
+.rowchip.dim{color:var(--muted);background:#EEF1EF}
+.statusline{font-size:12px;color:var(--muted);margin-top:6px;min-height:15px}
+
+/* Sections mirror the workbook's column groups */
+main{padding:12px 16px}
+section.grp{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  margin-bottom:12px;overflow:hidden}
+.grp>button.hd{width:100%;display:flex;align-items:center;justify-content:space-between;
+  background:none;border:none;padding:13px 14px;cursor:pointer;color:var(--ink)}
+.eyebrow{font-size:11.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.grp.open .eyebrow{color:var(--accent)}
+.chev{color:var(--muted);transition:transform .15s;font-size:12px}
+.grp.open .chev{transform:rotate(90deg)}
+.grp .body{display:none;padding:2px 14px 14px;border-top:1px solid var(--line)}
+.grp.open .body{display:block}
+.hint{font-size:12px;color:var(--muted);margin:8px 0 2px}
+.filled-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);margin-left:8px;display:none}
+.grp.has-data .filled-dot{display:inline-block}
+.hd-left{display:flex;align-items:center}
+
+/* Fields */
+.frow{display:flex;gap:10px}
+.frow>.field{flex:1;min-width:0}
+.field{margin-top:12px}
+label.fl{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+input[type=number],input[type=text],input[type=time],select,textarea{
+  width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);
+  padding:11px 12px;font-size:16px;color:var(--ink);appearance:none;-webkit-appearance:none}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--accent)}
+textarea{min-height:70px;resize:vertical}
+.unit{font-size:12px;color:var(--muted);margin-left:4px;font-weight:400}
+
+/* 1–5 rating */
+.rating{display:flex;gap:6px}
+.rating button{flex:1;padding:11px 0;border:1px solid var(--line);border-radius:10px;
+  background:var(--card);color:var(--ink);font-variant-numeric:tabular-nums;cursor:pointer}
+.rating button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+
+/* Y toggle */
+.ytog{display:flex;align-items:center;justify-content:space-between;padding:11px 12px;
+  border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.ytog span{font-size:15px}
+.sw{position:relative;width:46px;height:28px;border-radius:999px;background:#CFD8D4;border:none;cursor:pointer;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--accent)}
+.sw.on::after{left:21px}
+
+/* Sub-block (Activity 2) */
+.sub{border:1px dashed var(--line);border-radius:10px;padding:2px 12px 12px;margin-top:14px}
+.sub .subhd{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+
+/* Save bar */
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:30;background:linear-gradient(transparent,var(--paper) 30%);
+  padding:18px 16px calc(14px + env(safe-area-inset-bottom))}
+.savebar button{width:100%;padding:15px;border-radius:14px;border:none;background:var(--accent);
+  color:#fff;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(14,110,92,.25)}
+.savebar button:disabled{opacity:.55}
+.pend{font-size:12px;color:var(--danger);text-align:center;margin-bottom:6px;display:none}
+
+/* Toast */
+#toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
+  background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;
+  transition:opacity .2s,transform .2s;z-index:40;max-width:88vw;text-align:center;pointer-events:none}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#toast.err{background:var(--danger)}
+
+/* Settings view */
+#settings{display:none;padding:14px 16px}
+#settings.show{display:block}
+main.hidden,.savebar.hidden{display:none}
+.setcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.setcard h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:700}
+.setcard p{font-size:13.5px;color:var(--muted);margin:8px 0;line-height:1.45}
+.btn{display:inline-block;width:100%;padding:12px;border-radius:10px;border:1px solid var(--accent);
+  background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer;margin-top:8px;text-align:center}
+.btn.ghost{background:var(--card);color:var(--accent)}
+.btn.subtle{background:var(--card);color:var(--muted);border-color:var(--line)}
+.filelist{margin-top:10px}
+.filelist button{display:block;width:100%;text-align:left;padding:11px 12px;border:1px solid var(--line);
+  border-radius:10px;background:var(--card);margin-bottom:8px;cursor:pointer;font-size:14px;color:var(--ink)}
+.filelist button .path{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.ok{color:var(--accent);font-weight:600;font-size:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hrow">
+    <h1>Health Log</h1>
+    <button class="gear" id="gearBtn" aria-label="Settings">&#9881;&#65038;</button>
+  </div>
+  <div class="daterow">
+    <input type="date" id="entryDate" aria-label="Entry date">
+    <span class="rowchip dim" id="rowChip">Daily &middot; &hellip;</span>
+  </div>
+  <div class="statusline" id="statusLine"></div>
+</header>
+
+<main id="formRoot"></main>
+
+<div id="settings">
+  <div class="setcard">
+    <h2>Connection</h2>
+    <p id="connState">Not configured yet.</p>
+    <label class="fl" for="clientId">Application (client) ID <span class="unit">from your Microsoft app registration</span></label>
+    <input type="text" id="clientId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <button class="btn" id="saveClientBtn">Save ID</button>
+    <button class="btn ghost" id="signInBtn">Sign in with Microsoft</button>
+    <button class="btn subtle" id="signOutBtn">Sign out</button>
+  </div>
+  <div class="setcard">
+    <h2>Workbook</h2>
+    <p id="fileState">No workbook selected.</p>
+    <button class="btn ghost" id="findFileBtn">Find my workbook in OneDrive</button>
+    <div class="filelist" id="fileList"></div>
+  </div>
+  <div class="setcard">
+    <h2>Check</h2>
+    <p>Reads the Daily sheet and confirms the app can see it.</p>
+    <button class="btn ghost" id="testBtn">Test connection</button>
+    <p id="testResult"></p>
+  </div>
+  <button class="btn subtle" id="backBtn">&larr; Back to entry</button>
+</div>
+
+<div class="savebar" id="savebar">
+  <div class="pend" id="pendMsg"></div>
+  <button id="saveBtn">Save to workbook</button>
+</div>
+
+<div id="toast" role="status"></div>
+
+<script src="https://alcdn.msauth.net/browser/2.38.3/js/msal-browser.min.js"></script>
+<script>
+"use strict";
+
+/* ================= Column map — matches Health Tracker "Daily" sheet ================= */
+/* Input columns only. Everything else on the sheet is calculated and never touched.    */
+const SHEET = "Daily";
+const FIRST_DATA_ROW = 3, LAST_DATA_ROW = 302;
+const LAST_COL = "CY";
+
+const SECTIONS = [
+ { id:"weight", label:"Weight", open:true, fields:[
+   {col:"B", id:"mwt", label:"Morning weight", type:"num", step:"0.1", unit:"lbs", mode:"decimal"},
+   {col:"C", id:"ewt", label:"Evening weight", type:"num", step:"0.1", unit:"lbs", mode:"decimal"},
+ ], rows:[["mwt","ewt"]]},
+ { id:"sleep", label:"Sleep", open:true, fields:[
+   {col:"P", id:"bed",  label:"To bed", type:"time"},
+   {col:"Q", id:"wake", label:"Wake up", type:"time"},
+   {col:"R", id:"awak", label:"Night awakenings", type:"num", step:"1", mode:"numeric"},
+   {col:"S", id:"awkm", label:"Time awake", type:"num", step:"1", unit:"min", mode:"numeric"},
+   {col:"T", id:"slq",  label:"Sleep quality", type:"rating"},
+ ], rows:[["bed","wake"],["awak","awkm"],["slq"]]},
+ { id:"exercise", label:"Exercise", open:true, fields:[
+   {col:"AO", id:"steps", label:"Steps", type:"num", step:"1", mode:"numeric"},
+   {col:"AP", id:"a1",   label:"Activity 1", type:"activity"},
+   {col:"AQ", id:"a1m",  label:"Minutes", type:"num", step:"1", mode:"numeric"},
+   {col:"AR", id:"a1mo", label:"Moderate", type:"num", step:"1", unit:"min", mode:"numeric"},
+   {col:"AS", id:"a1v",  label:"Vigorous", type:"num", step:"1", unit:"min", mode:"numeric"},
+   {col:"AT", id:"a1tl", label:"Training load", type:"num", step:"1", mode:"numeric"},
+   {col:"AU", id:"a1z2", label:"Zone 2", type:"num", step:"1", unit:"min", mode:"numeric"},
+   {col:"AV", id:"a1z3", label:"Zone 3", type:"num", step:"1", unit:"min", mode:"numeric"},
+   {col:"AW", id:"a1ate",label:"ATE", type:"num", step:"1", mode:"numeric"},
+   {col:"AX", id:"a2",   label:"Activity 2", type:"activity", sub:true},
+   {col:"AY", id:"a2m",  label:"Minutes", type:"num", step:"1", mode:"numeric", sub:true},
+   {col:"AZ", id:"a2mo", label:"Moderate", type:"num", step:"1", unit:"min", mode:"numeric", sub:true},
+   {col:"BA", id:"a2v",  label:"Vigorous", type:"num", step:"1", unit:"min", mode:"numeric", sub:true},
+   {col:"BB", id:"a2tl", label:"Training load", type:"num", step:"1", mode:"numeric", sub:true},
+   {col:"BC", id:"a2z2", label:"Zone 2", type:"num", step:"1", unit:"min", mode:"numeric", sub:true},
+   {col:"BD", id:"a2z3", label:"Zone 3", type:"num", step:"1", unit:"min", mode:"numeric", sub:true},
+   {col:"BE", id:"a2ate",label:"ATE", type:"num", step:"1", mode:"numeric", sub:true},
+ ], rows:[["steps"],["a1"],["a1m","a1mo","a1v"],["a1tl","a1z2","a1z3"],["a1ate"]],
+    subRows:[["a2"],["a2m","a2mo","a2v"],["a2tl","a2z2","a2z3"],["a2ate"]], subLabel:"Activity 2"},
+ { id:"travel", label:"Circadian & Travel", open:false, fields:[
+   {col:"AE", id:"trv", label:"Travel day", type:"yflag"},
+   {col:"AF", id:"tz",  label:"TZ offset", type:"num", step:"0.5", unit:"hrs, east = +", mode:"decimal", negok:true},
+   {col:"AG", id:"hot", label:"Hotel sleep", type:"yflag"},
+ ], rows:[["trv"],["tz"],["hot"]]},
+ { id:"strength", label:"Strength (max-rep tests)", open:false, fields:[
+   {col:"BW", id:"push", label:"Push", type:"num", step:"1", unit:"reps", mode:"numeric"},
+   {col:"BX", id:"pull", label:"Pull-up", type:"num", step:"1", unit:"reps", mode:"numeric"},
+   {col:"BY", id:"chin", label:"Chin-up", type:"num", step:"1", unit:"reps", mode:"numeric"},
+   {col:"BZ", id:"squat",label:"Squat", type:"num", step:"1", unit:"reps", mode:"numeric"},
+   {col:"CA", id:"plank",label:"Plank", type:"num", step:"1", unit:"sec", mode:"numeric"},
+ ], rows:[["push","pull"],["chin","squat"],["plank"]],
+   hint:"Same time of day, same form standard, reasonably fresh."},
+ { id:"body", label:"Body (waist)", open:false, fields:[
+   {col:"CB", id:"w1", label:"Waist 1", type:"num", step:"0.125", unit:"in", mode:"decimal"},
+   {col:"CC", id:"w2", label:"Waist 2", type:"num", step:"0.125", unit:"in", mode:"decimal"},
+   {col:"CD", id:"w3", label:"Waist 3", type:"num", step:"0.125", unit:"in", mode:"decimal"},
+ ], rows:[["w1","w2","w3"]],
+   hint:"Morning, after voiding, end of a normal exhale. Three readings; if two differ by more than \u00BC in, re-measure."},
+ { id:"med", label:"Medication", open:false, fields:[
+   {col:"CF", id:"dosed", label:"GLP-1 dose taken", type:"yflag"},
+   {col:"CG", id:"mg",    label:"Dose", type:"num", step:"0.5", unit:"mg", mode:"decimal"},
+   {col:"CH", id:"drug",  label:"Drug", type:"text", list:["Zepbound"]},
+   {col:"CI", id:"hun",   label:"Hunger", type:"rating"},
+   {col:"CJ", id:"side",  label:"Side effects", type:"rating"},
+ ], rows:[["dosed"],["mg","drug"],["hun"],["side"]]},
+ { id:"nutrition", label:"Nutrition", open:false, fields:[
+   {col:"CT", id:"cal",  label:"Calories", type:"num", step:"1", mode:"numeric"},
+   {col:"CU", id:"pro",  label:"Protein", type:"num", step:"1", unit:"g", mode:"numeric"},
+   {col:"CV", id:"carb", label:"Carbs", type:"num", step:"1", unit:"g", mode:"numeric"},
+   {col:"CW", id:"fat",  label:"Fat", type:"num", step:"1", unit:"g", mode:"numeric"},
+ ], rows:[["cal","pro"],["carb","fat"]]},
+ { id:"notes", label:"Notes", open:false, fields:[
+   {col:"CY", id:"notes", label:"Notes", type:"textarea"},
+ ], rows:[["notes"]]},
+];
+
+/* Contiguous write ranges (each PATCH touches only these blocks; nulls skip cells). */
+const WRITE_RANGES = [["B","C"],["P","T"],["AE","AG"],["AO","BE"],["BW","CD"],["CF","CJ"],["CT","CW"],["CY","CY"]];
+
+const FIELD_BY_ID = {}, FIELD_BY_COL = {};
+SECTIONS.forEach(s => s.fields.forEach(f => { FIELD_BY_ID[f.id]=f; FIELD_BY_COL[f.col]=f; }));
+
+const DEFAULT_ACTIVITIES = ["walk","hike","ryan","run","bike","swim"];
+
+/* ================= Helpers ================= */
+const $ = (id) => document.getElementById(id);
+function colIdx(letter){ let n=0; for(const ch of letter) n = n*26 + (ch.charCodeAt(0)-64); return n; }
+const EXCEL_EPOCH = Date.UTC(1899,11,30);
+function isoToSerial(iso){ const [y,m,d]=iso.split("-").map(Number); return Math.round((Date.UTC(y,m-1,d)-EXCEL_EPOCH)/86400000); }
+function serialToISO(s){ const d=new Date(EXCEL_EPOCH + Math.round(s)*86400000); return d.toISOString().slice(0,10); }
+function fracToHHMM(v){ let mins=Math.round(((v%1)+1)%1*1440)%1440; const h=Math.floor(mins/60),m=mins%60; return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0"); }
+function hhmmToFrac(t){ const [h,m]=t.split(":").map(Number); return (h*60+m)/1440; }
+function todayISO(){ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function fmtDate(iso){ const [y,m,d]=iso.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}); }
+
+let toastTimer=null;
+function toast(msg, err){ const t=$("toast"); t.textContent=msg; t.className="show"+(err?" err":""); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.className="",3200); }
+
+/* ================= Local state ================= */
+function loadJSON(k,f){ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):f; }catch(e){ return f; } }
+function saveJSON(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
+let cfg = loadJSON("hl.cfg", {});                 // {clientId, driveId, itemId, fileName}
+let queue = loadJSON("hl.queue", []);             // [{date:"YYYY-MM-DD", changes:{COL:val}}]
+let activities = loadJSON("hl.activities", DEFAULT_ACTIVITIES);
+let loadedVals = {};                              // normalized values as loaded, keyed by field id
+let loadedRow = null;                             // sheet row currently loaded
+let datesCache = null, datesCacheAt = 0;
+
+/* ================= MSAL / Graph ================= */
+let msalApp = null;
+function initMsal(){
+  if(!cfg.clientId || typeof msal==="undefined") return null;
+  if(msalApp) return msalApp;
+  msalApp = new msal.PublicClientApplication({
+    auth:{ clientId: cfg.clientId,
+           authority: "https://login.microsoftonline.com/common",
+           redirectUri: location.origin + location.pathname },
+    cache:{ cacheLocation:"localStorage" }
+  });
+  return msalApp;
+}
+const SCOPES = ["Files.ReadWrite","User.Read"];
+function account(){ const a = msalApp ? msalApp.getAllAccounts() : []; return a.length? a[0] : null; }
+async function getToken(interactiveOk){
+  const app = initMsal();
+  if(!app) throw new Error("Add your client ID in Settings first.");
+  const acct = account();
+  if(!acct){ if(interactiveOk){ await app.loginRedirect({scopes:SCOPES}); return null; } throw new Error("Signed out. Open Settings and sign in."); }
+  try{
+    const r = await app.acquireTokenSilent({scopes:SCOPES, account:acct});
+    return r.accessToken;
+  }catch(e){
+    if(interactiveOk){ await app.acquireTokenRedirect({scopes:SCOPES, account:acct}); return null; }
+    throw new Error("Sign-in expired. Open Settings and sign in again.");
+  }
+}
+async function graph(path, opts){
+  const token = await getToken(false);
+  const res = await fetch("https://graph.microsoft.com/v1.0"+path, Object.assign({
+    headers:{ "Authorization":"Bearer "+token, "Content-Type":"application/json" }
+  }, opts||{}));
+  if(res.status===204) return null;
+  const body = await res.json().catch(()=>null);
+  if(!res.ok){
+    const msg = body && body.error ? body.error.message : ("HTTP "+res.status);
+    throw new Error(msg);
+  }
+  return body;
+}
+function wbBase(){
+  if(!cfg.itemId) throw new Error("No workbook selected. Open Settings and choose it.");
+  return "/drives/"+cfg.driveId+"/items/"+cfg.itemId+"/workbook";
+}
+function rangeURL(addr){ return wbBase()+"/worksheets('"+SHEET+"')/range(address='"+addr+"')"; }
+
+/* ================= Workbook operations ================= */
+async function getDates(force){
+  const now = Date.now();
+  if(!force && datesCache && (now-datesCacheAt)<5*60*1000) return datesCache;
+  const r = await graph(rangeURL("A"+FIRST_DATA_ROW+":A"+LAST_DATA_ROW)+"?$select=values");
+  datesCache = r.values.map(v=>v[0]); datesCacheAt = now;
+  return datesCache;
+}
+/* Find the sheet row for a date; create the date (and any gap dates) if it's new. */
+async function ensureRow(serial){
+  let dates = await getDates();
+  let idx = dates.findIndex(v => typeof v==="number" && Math.round(v)===serial);
+  if(idx>=0) return FIRST_DATA_ROW+idx;
+
+  let lastIdx=-1;
+  for(let i=dates.length-1;i>=0;i--){ if(typeof dates[i]==="number" && dates[i]!==0){ lastIdx=i; break; } }
+  if(lastIdx<0) throw new Error("Couldn't read any dates from the Daily sheet.");
+  const lastSerial = Math.round(dates[lastIdx]);
+  if(serial <= lastSerial)
+    throw new Error("That date ("+serialToISO(serial)+") should already exist but wasn't found. Check the Daily sheet's date column.");
+  const gap = serial - lastSerial;
+  const startRow = FIRST_DATA_ROW + lastIdx + 1;
+  const endRow = startRow + gap - 1;
+  if(endRow > LAST_DATA_ROW)
+    throw new Error("The Daily sheet is out of pre-built rows (row "+LAST_DATA_ROW+"). Extend it in Excel first.");
+  const vals=[]; for(let i=1;i<=gap;i++) vals.push([lastSerial+i]);
+  await graph(rangeURL("A"+startRow+":A"+endRow), {method:"PATCH", body:JSON.stringify({values:vals})});
+  datesCache=null;
+  return endRow;
+}
+async function readRow(row){
+  const r = await graph(rangeURL("A"+row+":"+LAST_COL+row)+"?$select=values");
+  return r.values[0];
+}
+/* changes: {COL: value} where value is number | string | "" (clears). */
+async function writeChanges(row, changes){
+  for(const [start,end] of WRITE_RANGES){
+    const s=colIdx(start), e=colIdx(end);
+    let any=false;
+    const vals=[];
+    for(let c=s;c<=e;c++){
+      const letter=Object.keys(FIELD_BY_COL).find(L=>colIdx(L)===c);
+      if(letter && Object.prototype.hasOwnProperty.call(changes,letter)){ vals.push(changes[letter]); any=true; }
+      else vals.push(null);
+    }
+    if(!any) continue;
+    const addr = start===end ? (start+row) : (start+row+":"+end+row);
+    await graph(rangeURL(addr), {method:"PATCH", body:JSON.stringify({values:[vals]})});
+  }
+}
+async function refreshActivities(){
+  try{
+    const r = await graph(wbBase()+"/worksheets('Settings')/range(address='A25:A40')?$select=values");
+    const list = r.values.map(v=>v[0]).filter(v=>typeof v==="string" && v.trim()!=="");
+    if(list.length){ activities=[...new Set(list)]; saveJSON("hl.activities",activities); renderActivityOptions(); }
+  }catch(e){ /* fall back to cached list */ }
+}
+
+/* ================= Form rendering ================= */
+function fieldHTML(f){
+  const unit = f.unit? ' <span class="unit">'+f.unit+"</span>" : "";
+  let inner="";
+  if(f.type==="num"){
+    inner='<input type="number" id="f_'+f.id+'" step="'+f.step+'" inputmode="'+(f.mode||"decimal")+'"'+(f.negok?'':' min="0"')+'>';
+  }else if(f.type==="time"){
+    inner='<input type="time" id="f_'+f.id+'">';
+  }else if(f.type==="rating"){
+    inner='<div class="rating" id="f_'+f.id+'" data-val="">'+[1,2,3,4,5].map(n=>'<button type="button" data-n="'+n+'">'+n+"</button>").join("")+"</div>";
+  }else if(f.type==="yflag"){
+    inner='<div class="ytog"><span>'+f.label+'</span><button type="button" class="sw" id="f_'+f.id+'" data-val="" aria-label="'+f.label+'"></button></div>';
+    return '<div class="field">'+inner+"</div>";
+  }else if(f.type==="activity"){
+    inner='<select id="f_'+f.id+'"><option value=""></option></select>';
+  }else if(f.type==="text"){
+    const listAttr = f.list? ' list="dl_'+f.id+'"' : "";
+    const dl = f.list? '<datalist id="dl_'+f.id+'">'+f.list.map(o=>'<option value="'+o+'">').join("")+"</datalist>" : "";
+    inner='<input type="text" id="f_'+f.id+'"'+listAttr+' autocapitalize="off">'+dl;
+  }else if(f.type==="textarea"){
+    inner='<textarea id="f_'+f.id+'"></textarea>';
+  }
+  return '<div class="field"><label class="fl" for="f_'+f.id+'">'+f.label+unit+"</label>"+inner+"</div>";
+}
+function rowHTML(ids){
+  if(ids.length===1) return fieldHTML(FIELD_BY_ID[ids[0]]);
+  return '<div class="frow">'+ids.map(id=>'<div class="field-wrap" style="flex:1;min-width:0">'+fieldHTML(FIELD_BY_ID[id])+"</div>").join("")+"</div>";
+}
+function renderForm(){
+  const root=$("formRoot");
+  root.innerHTML = SECTIONS.map(s=>{
+    let body = (s.hint? '<p class="hint">'+s.hint+"</p>":"") + s.rows.map(rowHTML).join("");
+    if(s.subRows) body += '<div class="sub"><div class="subhd">'+s.subLabel+'</div>'+s.subRows.map(rowHTML).join("")+"</div>";
+    return '<section class="grp'+(s.open?" open":"")+'" id="sec_'+s.id+'">'+
+      '<button type="button" class="hd" aria-expanded="'+(s.open?"true":"false")+'">'+
+        '<span class="hd-left"><span class="eyebrow">'+s.label+'</span><span class="filled-dot"></span></span>'+
+        '<span class="chev">&#9654;</span></button>'+
+      '<div class="body">'+body+"</div></section>";
+  }).join("");
+  // section toggles
+  root.querySelectorAll(".grp>.hd").forEach(b=>b.addEventListener("click",()=>{
+    const g=b.parentElement; g.classList.toggle("open");
+    b.setAttribute("aria-expanded", g.classList.contains("open")?"true":"false");
+  }));
+  // ratings
+  root.querySelectorAll(".rating").forEach(r=>{
+    r.querySelectorAll("button").forEach(btn=>btn.addEventListener("click",()=>{
+      const n=btn.dataset.n;
+      const cur=r.dataset.val;
+      r.dataset.val = (cur===n)? "" : n;
+      r.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x.dataset.n===r.dataset.val));
+      markSections();
+    }));
+  });
+  // y toggles
+  root.querySelectorAll(".sw").forEach(sw=>sw.addEventListener("click",()=>{
+    sw.dataset.val = sw.dataset.val==="Y"? "" : "Y";
+    sw.classList.toggle("on", sw.dataset.val==="Y");
+    markSections();
+  }));
+  root.addEventListener("input", markSections);
+  renderActivityOptions();
+}
+function renderActivityOptions(){
+  ["a1","a2"].forEach(id=>{
+    const sel=$("f_"+id); if(!sel) return;
+    const cur=sel.value;
+    sel.innerHTML='<option value=""></option>'+activities.map(a=>'<option value="'+a+'">'+a+"</option>").join("");
+    if(cur && !activities.includes(cur)) sel.insertAdjacentHTML("beforeend",'<option value="'+cur+'">'+cur+"</option>");
+    sel.value=cur;
+  });
+}
+function getFieldValue(f){
+  const el=$("f_"+f.id); if(!el) return "";
+  if(f.type==="rating"||f.type==="yflag") return el.dataset.val||"";
+  return (el.value||"").trim();
+}
+function setFieldValue(f, val){
+  const el=$("f_"+f.id); if(!el) return;
+  if(f.type==="rating"){
+    el.dataset.val = val;
+    el.querySelectorAll("button").forEach(x=>x.classList.toggle("on", x.dataset.n===val));
+  }else if(f.type==="yflag"){
+    el.dataset.val = val;
+    el.classList.toggle("on", val==="Y");
+  }else if(f.type==="activity"){
+    if(val && ![...el.options].some(o=>o.value===val)) el.insertAdjacentHTML("beforeend",'<option value="'+val+'">'+val+"</option>");
+    el.value=val;
+  }else el.value=val;
+}
+/* Convert a raw cell value from Graph into the form's normalized string. */
+function cellToForm(f, raw){
+  if(raw===null || raw===undefined || raw==="") return "";
+  if(f.type==="time") return (typeof raw==="number")? fracToHHMM(raw) : "";
+  if(f.type==="rating") return (typeof raw==="number")? String(Math.round(raw)) : "";
+  if(f.type==="yflag") return (String(raw).toUpperCase()==="Y")? "Y" : "";
+  if(f.type==="num") return (typeof raw==="number")? String(raw) : String(raw);
+  return String(raw);
+}
+/* Convert a form value into what gets written to the cell. */
+function formToCell(f, v){
+  if(v==="") return "";
+  if(f.type==="time") return Math.round(hhmmToFrac(v)*1e6)/1e6;
+  if(f.type==="num"||f.type==="rating"){ const n=Number(v); return isNaN(n)? "" : n; }
+  if(typeof v==="string" && v.charAt(0)==="=") return "'"+v;   // never let text become a formula
+  return v;
+}
+function valuesEqual(f,a,b){
+  if(a===b) return true;
+  if(f.type==="num"||f.type==="rating"){
+    const na=Number(a), nb=Number(b);
+    if(a!==""&&b!==""&&!isNaN(na)&&!isNaN(nb)) return Math.abs(na-nb)<1e-9;
+  }
+  return false;
+}
+function collectChanges(){
+  const changes={};
+  for(const id in FIELD_BY_ID){
+    const f=FIELD_BY_ID[id];
+    const cur=getFieldValue(f);
+    const was=(id in loadedVals)? loadedVals[id] : "";
+    if(!valuesEqual(f,cur,was)) changes[f.col]=formToCell(f,cur);
+  }
+  return changes;
+}
+function resetForm(){
+  for(const id in FIELD_BY_ID) setFieldValue(FIELD_BY_ID[id], "");
+  loadedVals={}; loadedRow=null; markSections();
+}
+function populateForm(rowVals){
+  loadedVals={};
+  for(const id in FIELD_BY_ID){
+    const f=FIELD_BY_ID[id];
+    const raw=rowVals[colIdx(f.col)-1];
+    const v=cellToForm(f,raw);
+    setFieldValue(f,v); loadedVals[id]=v;
+  }
+  markSections();
+}
+function markSections(){
+  SECTIONS.forEach(s=>{
+    const has=s.fields.some(f=>getFieldValue(f)!=="");
+    $("sec_"+s.id).classList.toggle("has-data",has);
+  });
+}
+
+/* ================= Entry flow ================= */
+let loading=false;
+function canSync(){ return navigator.onLine && cfg.clientId && cfg.itemId && msalApp && account(); }
+function setChip(text,dim){ const c=$("rowChip"); c.innerHTML=text; c.classList.toggle("dim",!!dim); }
+function setStatus(text){ $("statusLine").textContent=text||""; }
+function updatePending(){
+  const p=$("pendMsg");
+  if(queue.length){ p.style.display="block"; p.textContent=queue.length+" entr"+(queue.length===1?"y":"ies")+" waiting to sync"; }
+  else p.style.display="none";
+}
+async function loadEntry(){
+  const iso=$("entryDate").value; if(!iso) return;
+  resetForm();
+  const qi=queue.find(q=>q.date===iso);
+  if(!canSync()){
+    setChip("Daily &middot; offline",true);
+    setStatus(cfg.clientId? (navigator.onLine? "Not signed in — entries will queue. Sign in via \u2699\uFE0E." : "Offline — entries will queue and sync later.") : "Setup needed — tap \u2699\uFE0E to connect.");
+    if(qi) applyQueuedToForm(qi);
+    return;
+  }
+  loading=true; setChip("Daily &middot; loading\u2026",true); setStatus("");
+  try{
+    const serial=isoToSerial(iso);
+    const dates=await getDates();
+    const idx=dates.findIndex(v=>typeof v==="number"&&Math.round(v)===serial);
+    if(idx>=0){
+      const row=FIRST_DATA_ROW+idx;
+      const vals=await readRow(row);
+      populateForm(vals); loadedRow=row;
+      const hasData=Object.values(loadedVals).some(v=>v!=="");
+      setChip("Daily &middot; row "+row);
+      setStatus(hasData? "Loaded existing entry for "+fmtDate(iso)+"." : "Row exists, empty so far.");
+    }else{
+      loadedRow=null;
+      setChip("Daily &middot; new row",true);
+      setStatus("New date — the row will be created when you save.");
+    }
+    if(qi){ applyQueuedToForm(qi); setStatus("Includes unsynced values from your queue."); }
+  }catch(e){
+    setChip("Daily &middot; ?",true); setStatus("Couldn't load: "+e.message);
+  }finally{ loading=false; }
+}
+function applyQueuedToForm(qi){
+  for(const col in qi.changes){
+    const f=FIELD_BY_COL[col]; if(!f) continue;
+    const raw=qi.changes[col];
+    setFieldValue(f, cellToForm(f, raw===""? "": raw));
+  }
+  markSections();
+}
+async function save(){
+  const iso=$("entryDate").value;
+  if(!iso){ toast("Pick a date first",true); return; }
+  const changes=collectChanges();
+  if(!Object.keys(changes).length && !queue.find(q=>q.date===iso)){ toast("Nothing changed"); return; }
+  const btn=$("saveBtn"); btn.disabled=true;
+  try{
+    if(canSync()){
+      await flushQueue(false);
+      if(Object.keys(changes).length){
+        const row=await ensureRow(isoToSerial(iso));
+        await writeChanges(row,changes);
+        const vals=await readRow(row);
+        populateForm(vals); loadedRow=row;
+        setChip("Daily &middot; row "+row);
+      }
+      toast("Saved to workbook \u2713");
+      setStatus("Saved "+fmtDate(iso)+" at "+new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+".");
+    }else{
+      queueChanges(iso,changes);
+      toast("Saved offline — will sync later");
+    }
+  }catch(e){
+    queueChanges(iso,changes);
+    toast("Couldn't reach OneDrive — queued. "+e.message, true);
+  }finally{ btn.disabled=false; updatePending(); }
+}
+function queueChanges(iso,changes){
+  if(!Object.keys(changes).length) return;
+  const qi=queue.find(q=>q.date===iso);
+  if(qi) Object.assign(qi.changes,changes);
+  else queue.push({date:iso,changes});
+  saveJSON("hl.queue",queue);
+  // treat queued values as the new baseline so re-saving doesn't duplicate
+  for(const col in changes){ const f=FIELD_BY_COL[col]; if(f) loadedVals[f.id]=getFieldValue(f); }
+}
+async function flushQueue(notify){
+  if(!queue.length||!canSync()) return;
+  const remaining=[];
+  for(const qi of queue){
+    try{
+      const row=await ensureRow(isoToSerial(qi.date));
+      await writeChanges(row,qi.changes);
+    }catch(e){ remaining.push(qi); }
+  }
+  const synced=queue.length-remaining.length;
+  queue=remaining; saveJSON("hl.queue",queue); updatePending();
+  if(notify&&synced) toast(synced+" queued entr"+(synced===1?"y":"ies")+" synced \u2713");
+}
+
+/* ================= Settings UI ================= */
+function showSettings(show){
+  $("settings").classList.toggle("show",show);
+  $("formRoot").classList.toggle("hidden",show);
+  $("savebar").classList.toggle("hidden",show);
+  if(show) refreshSettingsUI();
+}
+function refreshSettingsUI(){
+  $("clientId").value=cfg.clientId||"";
+  const acct=msalApp? account():null;
+  $("connState").innerHTML = !cfg.clientId
+    ? "Step 1: paste the client ID from your app registration."
+    : (acct? '<span class="ok">Signed in as '+(acct.username||acct.name||"Microsoft account")+"</span>"
+           : "Client ID saved. Step 2: sign in.");
+  $("fileState").innerHTML = cfg.itemId
+    ? '<span class="ok">'+ (cfg.fileName||"Workbook") +"</span> — writes go to its Daily sheet."
+    : "Step 3: choose the tracker workbook (it must be in your OneDrive).";
+  $("signOutBtn").style.display = (msalApp&&account())? "block":"none";
+}
+async function findFiles(){
+  const list=$("fileList"); list.innerHTML="<p class='hint'>Searching\u2026</p>";
+  try{
+    const r=await graph("/me/drive/root/search(q='xlsx')?$select=id,name,parentReference&$top=50");
+    const files=(r.value||[]).filter(f=>/\.xlsx$/i.test(f.name||""));
+    if(!files.length){ list.innerHTML="<p class='hint'>No .xlsx files found in this OneDrive. Upload the workbook to OneDrive first, then search again.</p>"; return; }
+    list.innerHTML="";
+    files.forEach(f=>{
+      const b=document.createElement("button");
+      const path=(f.parentReference&&f.parentReference.path? f.parentReference.path.replace("/drive/root:","")||"/" : "");
+      b.innerHTML=f.name+'<span class="path">'+path+"</span>";
+      b.addEventListener("click",()=>{
+        cfg.itemId=f.id; cfg.driveId=f.parentReference.driveId; cfg.fileName=f.name;
+        saveJSON("hl.cfg",cfg); datesCache=null;
+        list.innerHTML=""; refreshSettingsUI(); toast("Workbook set: "+f.name);
+        refreshActivities();
+      });
+      list.appendChild(b);
+    });
+  }catch(e){ list.innerHTML="<p class='hint'>Search failed: "+e.message+"</p>"; }
+}
+async function testConnection(){
+  const out=$("testResult"); out.textContent="Testing\u2026";
+  try{
+    const dates=await getDates(true);
+    let lastIdx=-1; for(let i=dates.length-1;i>=0;i--){ if(typeof dates[i]==="number"){lastIdx=i;break;} }
+    if(lastIdx<0) throw new Error("Daily sheet found, but no dates in column A.");
+    out.innerHTML='<span class="ok">Connected \u2713</span> Daily sheet read OK — last entry '+fmtDate(serialToISO(Math.round(dates[lastIdx])))+" (row "+(FIRST_DATA_ROW+lastIdx)+").";
+    refreshActivities();
+  }catch(e){ out.textContent="Failed: "+e.message; }
+}
+
+/* ================= Boot ================= */
+async function boot(){
+  renderForm();
+  $("entryDate").value=todayISO();
+  updatePending();
+
+  $("gearBtn").addEventListener("click",()=>showSettings(true));
+  $("backBtn").addEventListener("click",()=>{ showSettings(false); loadEntry(); });
+  $("saveBtn").addEventListener("click",save);
+  $("entryDate").addEventListener("change",loadEntry);
+  $("saveClientBtn").addEventListener("click",()=>{
+    const v=$("clientId").value.trim();
+    if(!/^[0-9a-fA-F-]{30,40}$/.test(v)){ toast("That doesn't look like a client ID",true); return; }
+    cfg.clientId=v; saveJSON("hl.cfg",cfg); msalApp=null; initMsal(); refreshSettingsUI(); toast("Client ID saved");
+  });
+  $("signInBtn").addEventListener("click",async()=>{
+    if(!cfg.clientId){ toast("Save your client ID first",true); return; }
+    try{ await initMsal().loginRedirect({scopes:SCOPES}); }catch(e){ toast(e.message,true); }
+  });
+  $("signOutBtn").addEventListener("click",async()=>{ try{ await msalApp.logoutRedirect(); }catch(e){} });
+  $("findFileBtn").addEventListener("click",findFiles);
+  $("testBtn").addEventListener("click",testConnection);
+  window.addEventListener("online",()=>{ flushQueue(true); loadEntry(); });
+
+  if(cfg.clientId && typeof msal!=="undefined"){
+    initMsal();
+    try{ await msalApp.handleRedirectPromise(); }catch(e){ /* surfaced on next action */ }
+  }
+  if(!cfg.clientId || !cfg.itemId){ showSettings(true); }
+  else{
+    await flushQueue(true);
+    loadEntry();
+  }
+  if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
+}
+boot();
+</script>
+</body>
+</html>
